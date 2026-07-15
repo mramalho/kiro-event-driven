@@ -1,0 +1,165 @@
+# =============================================================================
+# Docker Compose — ECS Reference App (local development)
+#
+# Services:
+#   localstack  — emulates AWS services (S3, SSM, SecretsManager, STS)
+#   backend     — FastAPI / Uvicorn (Python 3.13)
+#   frontend    — Nginx serving static files + reverse proxy to backend
+#
+# Usage:
+#   docker compose up          # build & start all services
+#   docker compose up -d       # run in detached mode
+#   docker compose logs -f     # tail all logs
+#   docker compose down        # stop and remove containers
+#   docker compose down -v     # also remove volumes
+#
+# Access:
+#   Frontend dashboard → http://localhost:8080
+#   Backend API docs   → http://localhost:8000/docs
+#   LocalStack         → http://localhost:4566
+# =============================================================================
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # LocalStack — AWS service emulator
+  # https://docs.localstack.cloud/getting-started/installation/#docker-compose
+  # ---------------------------------------------------------------------------
+  localstack:
+    image: localstack/localstack:3.8
+    container_name: ecs-ref-localstack
+    restart: unless-stopped
+    ports:
+      - "4566:4566"       # LocalStack Gateway (all services)
+    environment:
+      # Services to emulate. Extend this list as needed.
+      SERVICES: ${LOCALSTACK_SERVICES:-s3,ssm,secretsmanager,sts}
+      # Persist state between restarts (stored in the volume below).
+      PERSISTENCE: 1
+      # Pro licence key (optional — leave empty for Community edition).
+      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
+      # Debug logging — set to 1 to troubleshoot AWS call issues.
+      DEBUG: 0
+    volumes:
+      # Named volume so LocalStack state survives `docker compose restart`.
+      - localstack-data:/var/lib/localstack
+      # Required for LocalStack to manage Docker resources (Pro feature).
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - app-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ---------------------------------------------------------------------------
+  # Backend — FastAPI application
+  # ---------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        IMAGE_TAG: ${IMAGE_TAG:-local}
+        BUILD_DATE: ""      # filled in by CI
+        VCS_REF: ""         # filled in by CI
+    image: ecs-ref-backend:${IMAGE_TAG:-local}
+    container_name: ecs-ref-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # Application
+      APP_NAME: backend
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      IMAGE_NAME: ${IMAGE_NAME:-backend}
+      IMAGE_TAG: ${IMAGE_TAG:-local}
+
+      # AWS / LocalStack
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      AWS_ENDPOINT_URL: ${AWS_ENDPOINT_URL:-http://localstack:4566}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-test}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-test}
+
+      # NOTE: ECS Task Metadata Endpoint is NOT available locally.
+      # The backend handles the absence gracefully and returns "Not Available"
+      # for ECS-specific fields when this variable is empty.
+      ECS_CONTAINER_METADATA_URI_V4: ""
+    depends_on:
+      localstack:
+        condition: service_healthy
+    networks:
+      - app-net
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    # Resource limits — mirrors a typical small ECS task definition.
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  # ---------------------------------------------------------------------------
+  # Frontend — Nginx + static assets
+  # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        IMAGE_TAG: ${IMAGE_TAG:-local}
+        BUILD_DATE: ""
+        VCS_REF: ""
+    image: ecs-ref-frontend:${IMAGE_TAG:-local}
+    container_name: ecs-ref-frontend
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      NGINX_PORT: ${NGINX_PORT:-8080}
+      BACKEND_HOST: ${BACKEND_HOST:-backend}
+      BACKEND_PORT: ${BACKEND_PORT:-8000}
+      IMAGE_NAME: ${IMAGE_NAME:-frontend}
+      IMAGE_TAG: ${IMAGE_TAG:-local}
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - app-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
+
+# =============================================================================
+# Networks
+# =============================================================================
+networks:
+  app-net:
+    driver: bridge
+    name: ecs-ref-net
+
+# =============================================================================
+# Volumes
+# =============================================================================
+volumes:
+  localstack-data:
+    name: ecs-ref-localstack-data

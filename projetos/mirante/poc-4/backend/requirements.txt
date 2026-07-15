@@ -1,0 +1,15 @@
+# Web framework
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+
+# HTTP client (ECS metadata endpoint)
+httpx==0.28.1
+
+# Structured logging
+structlog==24.4.0
+
+# Settings management
+pydantic-settings==2.7.0
+
+# Security headers middleware
+secure==0.3.0

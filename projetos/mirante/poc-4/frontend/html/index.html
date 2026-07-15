@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="description" content="ECS Container Information Dashboard" />
+
+    <!-- Security -->
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+
+    <title>ECS Container Dashboard</title>
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+
+  <body>
+    <!-- ================================================================
+         Header
+         ================================================================ -->
+    <header class="site-header" role="banner">
+      <div class="header-inner">
+        <div class="header-brand">
+          <span class="header-logo" aria-hidden="true">&#9634;</span>
+          <span class="header-title">ECS Container Dashboard</span>
+        </div>
+        <div class="header-meta">
+          <span class="badge" id="env-badge" aria-label="Environment">—</span>
+          <span class="status-indicator" id="status-indicator" aria-live="polite" aria-label="Connection status">
+            <span class="status-dot" id="status-dot"></span>
+            <span id="status-text">Connecting…</span>
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================================================================
+         Main content
+         ================================================================ -->
+    <main class="main-content" id="main-content" role="main">
+
+      <!-- ---- Error banner (hidden by default) ---- -->
+      <div class="alert alert--error" id="error-banner" role="alert" aria-live="assertive" hidden>
+        <span class="alert__icon" aria-hidden="true">&#9888;</span>
+        <span id="error-message">Unable to reach the backend API.</span>
+        <button class="btn btn--sm btn--outline" id="retry-btn" type="button">Retry</button>
+      </div>
+
+      <!-- ---- Loading skeleton ---- -->
+      <div class="skeleton-grid" id="skeleton" aria-hidden="true">
+        <div class="skeleton-card"><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+        <div class="skeleton-card"><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+        <div class="skeleton-card"><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+        <div class="skeleton-card"><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+        <div class="skeleton-card"><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+        <div class="skeleton-card"><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+      </div>
+
+      <!-- ================================================================
+           Dashboard grid (populated by app.js)
+           ================================================================ -->
+      <section class="dashboard" id="dashboard" hidden aria-label="Container information">
+
+        <!-- ---- Section: Identity ---- -->
+        <div class="section-header">
+          <h2 class="section-title">
+            <span class="section-icon" aria-hidden="true">&#9679;</span>
+            Identity
+          </h2>
+        </div>
+
+        <div class="card-grid">
+          <article class="card" aria-label="Application">
+            <span class="card__icon" aria-hidden="true">&#128230;</span>
+            <h3 class="card__label">Application</h3>
+            <p class="card__value" id="val-application">—</p>
+          </article>
+
+          <article class="card" aria-label="Hostname">
+            <span class="card__icon" aria-hidden="true">&#128421;</span>
+            <h3 class="card__label">Hostname</h3>
+            <p class="card__value card__value--mono" id="val-hostname">—</p>
+          </article>
+
+          <article class="card" aria-label="Container ID">
+            <span class="card__icon" aria-hidden="true">&#128736;</span>
+            <h3 class="card__label">Container ID</h3>
+            <p class="card__value card__value--mono card__value--truncate" id="val-container-id" title="">—</p>
+          </article>
+        </div>
+
+        <!-- ---- Section: Image ---- -->
+        <div class="section-header">
+          <h2 class="section-title">
+            <span class="section-icon" aria-hidden="true">&#9679;</span>
+            Image
+          </h2>
+        </div>
+
+        <div class="card-grid">
+          <article class="card" aria-label="Image">
+            <span class="card__icon" aria-hidden="true">&#128190;</span>
+            <h3 class="card__label">Image</h3>
+            <p class="card__value card__value--mono card__value--truncate" id="val-image" title="">—</p>
+          </article>
+
+          <article class="card" aria-label="Image Tag">
+            <span class="card__icon" aria-hidden="true">&#127991;</span>
+            <h3 class="card__label">Image Tag</h3>
+            <p class="card__value card__value--mono" id="val-image-tag">—</p>
+          </article>
+
+          <article class="card" aria-label="Python Version">
+            <span class="card__icon" aria-hidden="true">&#128013;</span>
+            <h3 class="card__label">Python Version</h3>
+            <p class="card__value" id="val-python-version">—</p>
+          </article>
+        </div>
+
+        <!-- ---- Section: Resources ---- -->
+        <div class="section-header">
+          <h2 class="section-title">
+            <span class="section-icon" aria-hidden="true">&#9679;</span>
+            Resources
+          </h2>
+        </div>
+
+        <div class="card-grid">
+          <article class="card" aria-label="CPU">
+            <span class="card__icon" aria-hidden="true">&#9096;</span>
+            <h3 class="card__label">CPU</h3>
+            <p class="card__value" id="val-cpu">—</p>
+          </article>
+
+          <article class="card" aria-label="Memory">
+            <span class="card__icon" aria-hidden="true">&#128190;</span>
+            <h3 class="card__label">Memory</h3>
+            <p class="card__value" id="val-memory">—</p>
+          </article>
+
+          <article class="card" aria-label="Task Family">
+            <span class="card__icon" aria-hidden="true">&#128218;</span>
+            <h3 class="card__label">Task Family</h3>
+            <p class="card__value card__value--mono" id="val-task-family">—</p>
+          </article>
+        </div>
+
+        <!-- ---- Section: Infrastructure ---- -->
+        <div class="section-header">
+          <h2 class="section-title">
+            <span class="section-icon" aria-hidden="true">&#9679;</span>
+            Infrastructure
+          </h2>
+        </div>
+
+        <div class="card-grid">
+          <article class="card" aria-label="Region">
+            <span class="card__icon" aria-hidden="true">&#127758;</span>
+            <h3 class="card__label">Region</h3>
+            <p class="card__value" id="val-region">—</p>
+          </article>
+
+          <article class="card" aria-label="Availability Zone">
+            <span class="card__icon" aria-hidden="true">&#127961;</span>
+            <h3 class="card__label">Availability Zone</h3>
+            <p class="card__value" id="val-az">—</p>
+          </article>
+
+          <article class="card" aria-label="Execution Environment">
+            <span class="card__icon" aria-hidden="true">&#9729;</span>
+            <h3 class="card__label">Execution Environment</h3>
+            <p class="card__value" id="val-exec-env">—</p>
+          </article>
+        </div>
+
+        <!-- ---- Section: Runtime ---- -->
+        <div class="section-header">
+          <h2 class="section-title">
+            <span class="section-icon" aria-hidden="true">&#9679;</span>
+            Runtime
+          </h2>
+        </div>
+
+        <div class="card-grid">
+          <article class="card" aria-label="Current Time">
+            <span class="card__icon" aria-hidden="true">&#128336;</span>
+            <h3 class="card__label">Current Time</h3>
+            <p class="card__value card__value--mono" id="val-current-time">—</p>
+          </article>
+
+          <article class="card" aria-label="Environment">
+            <span class="card__icon" aria-hidden="true">&#127981;</span>
+            <h3 class="card__label">Environment</h3>
+            <p class="card__value" id="val-environment">—</p>
+          </article>
+
+          <article class="card card--wide" aria-label="Last refreshed">
+            <span class="card__icon" aria-hidden="true">&#128260;</span>
+            <h3 class="card__label">Last Refreshed</h3>
+            <p class="card__value" id="val-last-refreshed">—</p>
+          </article>
+        </div>
+
+      </section>
+      <!-- /dashboard -->
+
+    </main>
+
+    <!-- ================================================================
+         Footer
+         ================================================================ -->
+    <footer class="site-footer" role="contentinfo">
+      <p>ECS Reference App &mdash; Petrobras System Team &mdash; <span id="footer-year"></span></p>
+    </footer>
+
+    <script src="/js/app.js"></script>
+  </body>
+</html>
